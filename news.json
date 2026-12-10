@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "news-system-test",
+      "date": "2026-12-10",
+      "title": "Тест новостной ленты",
+      "body": "KhorinisCraft Launcher получает новости из GitHub. Сборка находится в разработке, публичный релиз модов ещё не опубликован.",
+      "category": "Разработка"
+    }
+  ]
+}
