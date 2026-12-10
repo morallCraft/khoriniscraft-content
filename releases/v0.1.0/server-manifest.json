@@ -1,0 +1,7 @@
+{
+  "modpackVersion": "0.1.0",
+  "minecraftVersion": "26.3",
+  "neoForgeVersion": "26.3.0.119",
+  "loaderOnly": true,
+  "files": []
+}
