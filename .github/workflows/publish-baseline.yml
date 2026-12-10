@@ -1,0 +1,44 @@
+name: Publish NeoForge baseline v0.1.0
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-baseline.yml'
+      - 'releases/v0.1.0/**'
+permissions:
+  contents: write
+concurrency:
+  group: publish-baseline-v0.1.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate baseline manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for manifest in releases/v0.1.0/manifest.json releases/v0.1.0/server-manifest.json; do
+            jq -e '.modpackVersion == "0.1.0" and .minecraftVersion == "26.3" and .neoForgeVersion == "26.3.0.119" and .loaderOnly == true and .files == []' "$manifest"
+          done
+          cmp releases/v0.1.0/manifest.json releases/v0.1.0/server-manifest.json
+      - name: Publish initial content release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; immutable assets left unchanged."
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/v0.1.0 >/dev/null; then
+            echo "Tag already exists without a release; inspect manually."
+            exit 1
+          fi
+          gh release create v0.1.0 releases/v0.1.0/manifest.json releases/v0.1.0/server-manifest.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "KhorinisCraft 0.1.0 — NeoForge baseline" \
+            --notes "Minecraft 26.3 / NeoForge 26.3.0.119. Loader-only baseline; no additional mods, Minecraft binaries, Java runtime or installer archives are distributed. Requires a launcher supporting loaderOnly manifests."
