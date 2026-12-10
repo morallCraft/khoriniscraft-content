@@ -1,0 +1,58 @@
+name: Publish Prism baseline v0.1.1
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-prism-baseline.yml'
+      - 'releases/v0.1.1/**'
+permissions:
+  contents: write
+concurrency:
+  group: publish-prism-v0.1.1
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create archive and hashed manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          python3 - <<'PY'
+          import json, pathlib, hashlib, zipfile
+          source=pathlib.Path('releases/v0.1.1')
+          output=pathlib.Path('output')
+          archive=output/'KhorinisCraft-0.1.1.zip'
+          pack=json.loads((source/'mmc-pack.json').read_text())
+          assert pack['formatVersion']==1
+          assert {(c['uid'],c['version']) for c in pack['components']}=={('net.minecraft','26.3'),('net.neoforged','26.3.0.119')}
+          with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
+              for name in ['instance.cfg','mmc-pack.json']:
+                  z.write(source/name,name)
+          digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+          manifest=dict(modpackVersion='0.1.1',minecraftVersion='26.3',neoForgeVersion='26.3.0.119',loaderOnly=True,files=[],archive=dict(url='https://github.com/morallCraft/khoriniscraft-content/releases/download/v0.1.1/'+archive.name,sha256=digest))
+          (output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          del manifest['archive']
+          (output/'server-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          (output/'checksums.sha256').write_text(digest+'  '+archive.name+'\n')
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None and set(z.namelist())=={'instance.cfg','mmc-pack.json'}
+          PY
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; assets unchanged."
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/v0.1.1 >/dev/null; then
+            echo "Existing tag without release; inspect manually."
+            exit 1
+          fi
+          gh release create v0.1.1 output/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "KhorinisCraft 0.1.1 — Prism baseline" --notes "NeoForge-only Prism-compatible ZIP. No Minecraft binaries, Java, credentials or extra mods. Prism or the official launcher obtains game components from upstream sources."
